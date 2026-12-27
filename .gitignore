@@ -1,0 +1,8 @@
+build/
+sdkconfig
+sdkconfig.old
+# Local only: your boards' MACs, and the monitoring scripts written for one machine.
+tools/boards.txt
+tools/overnight-monitor.sh
+tools/drive-monitor.sh
+__pycache__/

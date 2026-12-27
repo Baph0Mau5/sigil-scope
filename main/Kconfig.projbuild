@@ -1,0 +1,65 @@
+menu "sigil-scope"
+
+choice SCOPE_BOARD
+    prompt "Board"
+    default SCOPE_BOARD_S3
+    help
+        Picks the pins. build.sh <board> sets this from sdkconfig.board.<board>. sigil-scope scans cell
+        towers only: no other radio is used.
+
+    config SCOPE_BOARD_S3
+        bool "Any ESP32-S3 (pins below)"
+    config SCOPE_BOARD_TDECK_PLUS
+        bool "LilyGo T-Deck Plus (built-in GPS and SD)"
+    config SCOPE_BOARD_TWATCH_ULTRA
+        bool "LilyGo T-Watch Ultra (built-in GPS and SD)"
+endchoice
+
+menu "Pins (any ESP32-S3)"
+    depends on SCOPE_BOARD_S3
+
+    config SCOPE_BOARD_LABEL
+        string "Board name (in the hello line)"
+        default "esp32s3"
+    config SCOPE_SPI_SCLK
+        int "SD card SPI SCLK"
+        default 12
+    config SCOPE_SPI_MOSI
+        int "SD card SPI MOSI"
+        default 11
+    config SCOPE_SPI_MISO
+        int "SD card SPI MISO"
+        default 13
+    config SCOPE_SD_CS
+        int "SD card CS (-1 = no SD card)"
+        default 14
+    config SCOPE_GPS_RX
+        int "GPS: ESP pin that receives NMEA (-1 = no GPS)"
+        default 18
+    config SCOPE_GPS_TX
+        int "GPS: ESP pin that sends to the GPS (-1 = not wired)"
+        default 17
+    config SCOPE_GPS_BAUD
+        int "GPS baud"
+        default 9600
+endmenu
+
+choice SCOPE_LOG_DEFAULT
+    prompt "Logging at first boot"
+    default SCOPE_LOG_DEFAULT_BOTH
+    help
+        Where finds go until changed with the "log" command (kept in NVS). USB serial always gets
+        every line while a cable is plugged in. "log" with no argument lists the options with their
+        pros and cons.
+
+    config SCOPE_LOG_DEFAULT_BOTH
+        bool "SD card + Bluetooth (Rune Link)"
+    config SCOPE_LOG_DEFAULT_SD
+        bool "SD card only"
+    config SCOPE_LOG_DEFAULT_BLE
+        bool "Bluetooth (Rune Link) only"
+    config SCOPE_LOG_DEFAULT_USB
+        bool "USB serial only"
+endchoice
+
+endmenu

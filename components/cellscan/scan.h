@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* cell_scan: the scan (scan.c) and SIB1's fields (sib1.c). */
+#ifndef SCAN_H_
+#define SCAN_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include <esp_sdr/esp_sdr_rx.h>
+
+#include "cell_search.h"
+
+struct sib1_info {
+	int nplmn, band;
+	struct {
+		int mcc, mnc, mnc_digits;
+	} plmn[6];
+	unsigned tac, cell_id;
+	bool barred, tdd;
+};
+int sib1_cell(const uint8_t *b, int size, struct sib1_info *out);
+
+struct cell {
+	int32_t khz;		/* the raster point */
+	int pci, sf, band;
+	enum cs_layout layout;
+	float signal_db, snr_db, cfo_hz, sss;
+	uint64_t t_pss;		/* cycle count at the PSS's useful part (subframe sf) */
+	int nprb, ports, sfn;	/* nprb 0: no MIB */
+	int32_t ppb;		/* the crystal value this cell gives (with a MIB) */
+	bool xtal_ok;		/* ppb from the CRS sync (precise), not only the PSS */
+	bool weak;		/* a weak SSS: kept only with a MIB */
+	bool sib1;
+	bool sib1_no_mem; /* 15/20 MHz: no memory for the decoder (no PSRAM) */
+	struct sib1_info si;
+};
+
+#define SCAN_CELLS_MAX 32
+#define SCAN_XTAL_MAX_PPB 25000 /* boards are about 10 ppm off; beyond 25 the raster point may be the wrong one */
+/* Scan [lo, hi] kHz ranges in steps of step kHz (100: the whole raster); the cells (by frequency) into out, their count. The PSS search
+ * spans +-shifts x 4.9 kHz (CS_SHIFTS_WIDE: an unknown crystal) and narrows once a MIB gives the crystal. */
+int scan_run(const int32_t (*ranges)[2], int nranges, int step, int shifts, struct cell *out, int max);
+/* Signal meter: a line per PSS round (about a second) for cell pci (-1: the strongest) at khz until a key comes. */
+void scan_lock(int32_t khz, int pci, int shifts);
+/* Synthetic cells through the search on the chip: wrong ones, time per burst. */
+void scan_selftest(void);
+/* sigil-scope: true ends a running scan_run() or scan_lock() (defined by the app). */
+bool scan_should_stop(void);
+/* sigil-scope: where a stopped scan_run() would go on (the end + step when it finished). */
+extern int32_t scan_next_khz;
+/* sigil-scope: true if the app filled c (nprb, ports, sib1, si) from a recent decode of this cell (c->khz, c->pci),
+ * so the scan skips its MIB and SIB1 (defined by the app). */
+bool scan_cached(struct cell *c);
+/* Non-zero: the scan prints each burst (power, PSS per root), each SSS verdict and each MIB try (`diag`). */
+extern int scan_diag;
+/* Memory and the PHY worker. mem: SCAN_FLOATS of the caller's, aligned to 8 bytes, or NULL (the heap). 0 or -errno. */
+#define SCAN_FLOATS (2 * CS_PSS_FLOATS + 4 * 1024)
+int scan_init(float *mem);
+/* pss_init()'s w (CS_PSS_FLOATS) and 4 * 1024 floats: free between scans. */
+extern float *scan_work[2];
+int scan_tune(int32_t khz);
+/* A burst at the first at + k * period_ms at least 2 ms ahead, on a clock that runs ppb high; *t0: its start (cycles).
+ * 0 or -errno. */
+int scan_capture(enum esp_sdr_rate rate, uint64_t at, uint32_t period_ms, int32_t ppb, struct esp_sdr_rx_burst *b, uint64_t *t0);
+/* The 5G NR cells of a band (0: every band in reach) or at khz (0: the band): SSB, PCI, MIB; printed. */
+void nr_scan(int band, int32_t khz, bool xtal_known);
+/* The band of a downlink frequency (the common one when bands overlap), 0 if none. */
+int scan_band(int32_t khz);
+
+/* The crystal: the strongest cell's offset measured again (4 subframes); 0 and *ppb, or -1 (no cell with a MIB). */
+int scan_xtal_measure(const struct cell *cells, int n, int32_t *ppb, int *which);
+void scan_print(const struct cell *c, int n);
+#endif

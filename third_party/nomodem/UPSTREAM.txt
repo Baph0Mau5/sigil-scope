@@ -1,0 +1,4 @@
+NoModem by jonathanmuller, https://github.com/jonathanmuller/NoModem
+commit 9d2c0de44b8a285ef93622aacff0a7deec94aa25 (2026-12-23)
+Copied: components/, third_party/, LICENSE. Not changed here; the cell scanner sources sigil-scope uses
+are copied from apps/cell_scan/main into components/cellscan (see the notes at the top of each change).
